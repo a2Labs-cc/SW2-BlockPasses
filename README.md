@@ -53,6 +53,8 @@ Need help or have questions? Join our Discord server:
 
 ## Installation
 
+Requires SwiftlyS2 1.5.4 or newer for the component-based `Core.Menu` API.
+
 1. Download/build the plugin (publish output lands in `build/publish/BlockPasses/`).
 2. Copy the published plugin folder to your server:
 

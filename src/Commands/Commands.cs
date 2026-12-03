@@ -2,23 +2,22 @@ using System;
 using System.Threading.Tasks;
 
 using SwiftlyS2.Shared.Commands;
-using SwiftlyS2.Shared.Menus;
+using SwiftlyS2.Shared.Menu;
+using SwiftlyS2.Shared.Menu.Components;
 using SwiftlyS2.Shared.Players;
-using SwiftlyS2.Core.Menus.OptionsBase;
 
 namespace BlockPasses;
 
 public partial class BlockPasses
 {
-    private IMenuAPI BuildAddPresetMenu(SwiftlyS2.Shared.ISwiftlyCore core, IPlayer player)
+    private IMenu BuildAddPresetMenu(SwiftlyS2.Shared.ISwiftlyCore core, IPlayer player)
     {
-        var builder = core.MenusAPI.CreateBuilder()
-            .Design.SetMenuTitle("Add block")
-            .EnableSound();
+        var builder = core.Menu.CreateMenu("blockpasses.presets")
+            .WithTitle("Add block");
 
         if (_config.ModelPresets.Count == 0)
         {
-            builder.AddOption(new ButtonMenuOption("(no presets configured)"));
+            builder.Add(new ButtonComponent("(no presets configured)"));
             return builder.Build();
         }
 
@@ -28,8 +27,8 @@ public partial class BlockPasses
             if (string.IsNullOrWhiteSpace(preset.ModelPath)) continue;
             var modelPath = preset.ModelPath;
             var label = string.IsNullOrWhiteSpace(preset.Name) ? modelPath : preset.Name;
-            var opt = new ButtonMenuOption(label);
-            opt.Click += async (_, args) =>
+            var opt = new ButtonComponent(label);
+            opt.OnSelect = async args =>
             {
                 core.Scheduler.NextTick(() =>
                 {
@@ -37,7 +36,7 @@ public partial class BlockPasses
                 });
                 await ValueTask.CompletedTask;
             };
-            builder.AddOption(opt);
+            builder.Add(opt);
         }
 
         return builder.Build();
@@ -52,20 +51,19 @@ public partial class BlockPasses
         }
 
         var core = Core;
-        core.MenusAPI.OpenMenuForPlayer(context.Sender, BuildBlockPassMenu(core, context.Sender));
+        BuildBlockPassMenu(core, context.Sender).Open(context.Sender);
     }
 
-    private IMenuAPI BuildBlockPassMenu(SwiftlyS2.Shared.ISwiftlyCore core, IPlayer player)
+    private IMenu BuildBlockPassMenu(SwiftlyS2.Shared.ISwiftlyCore core, IPlayer player)
     {
-        var builder = core.MenusAPI.CreateBuilder()
-            .Design.SetMenuTitle("BlockPasses Editor")
-            .EnableSound();
+        var builder = core.Menu.CreateMenu("blockpasses.editor")
+            .WithTitle("BlockPasses Editor");
 
         var editModeEnabled = _editorService is not null && _editorService.IsInEditMode(player);
         var editLabel = editModeEnabled ? "Edit mode: ON" : "Edit mode: OFF";
 
-        var toggleEdit = new ButtonMenuOption(editLabel);
-        toggleEdit.Click += async (_, args) =>
+        var toggleEdit = new ButtonComponent(editLabel);
+        toggleEdit.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
@@ -84,140 +82,140 @@ public partial class BlockPasses
                     core.Engine.ExecuteCommand("mp_warmup_start");
                 }
 
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(toggleEdit);
+        builder.Add(toggleEdit);
 
-        var add = new ButtonMenuOption("Add block at aim");
-        add.Click += async (_, args) =>
+        var add = new ButtonComponent("Add block at aim");
+        add.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.AddBlockAtAim(args.Player);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(add);
+        builder.Add(add);
 
-        var remove = new ButtonMenuOption("Remove block at aim");
-        remove.Click += async (_, args) =>
+        var remove = new ButtonComponent("Remove block at aim");
+        remove.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.RemoveBlockAtAim(args.Player);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(remove);
+        builder.Add(remove);
 
         if (editModeEnabled)
         {
-            var spawnAll = new ButtonMenuOption("Spawn all blocks");
-            spawnAll.Click += async (_, args) =>
+            var spawnAll = new ButtonComponent("Spawn all blocks");
+            spawnAll.OnSelect = async args =>
             {
                 core.Scheduler.NextTick(() =>
                 {
                     SpawnAllBlocks(args.Player);
-                    core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                    BuildBlockPassMenu(core, args.Player).Open(args.Player);
                 });
                 await ValueTask.CompletedTask;
             };
-            builder.AddOption(spawnAll);
+            builder.Add(spawnAll);
         }
 
         const float moveStep = 5f;
-        var up = new ButtonMenuOption($"Move up (+{moveStep})");
-        up.Click += async (_, args) =>
+        var up = new ButtonComponent($"Move up (+{moveStep})");
+        up.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.MoveBlockAtAim(args.Player, +moveStep);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(up);
+        builder.Add(up);
 
-        var down = new ButtonMenuOption($"Move down (-{moveStep})");
-        down.Click += async (_, args) =>
+        var down = new ButtonComponent($"Move down (-{moveStep})");
+        down.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.MoveBlockAtAim(args.Player, -moveStep);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(down);
+        builder.Add(down);
 
         const float rotStep = 15f;
-        var rotLeft = new ButtonMenuOption($"Rotate -{rotStep}");
-        rotLeft.Click += async (_, args) =>
+        var rotLeft = new ButtonComponent($"Rotate -{rotStep}");
+        rotLeft.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.RotateBlockAtAim(args.Player, -rotStep);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(rotLeft);
+        builder.Add(rotLeft);
 
-        var rotRight = new ButtonMenuOption($"Rotate +{rotStep}");
-        rotRight.Click += async (_, args) =>
+        var rotRight = new ButtonComponent($"Rotate +{rotStep}");
+        rotRight.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.RotateBlockAtAim(args.Player, +rotStep);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(rotRight);
+        builder.Add(rotRight);
 
         const float scaleStep = 0.1f;
-        var scalePlus = new ButtonMenuOption($"Scale +{scaleStep}");
-        scalePlus.Click += async (_, args) =>
+        var scalePlus = new ButtonComponent($"Scale +{scaleStep}");
+        scalePlus.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.ScaleBlockAtAim(args.Player, +scaleStep);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(scalePlus);
+        builder.Add(scalePlus);
 
-        var scaleMinus = new ButtonMenuOption($"Scale -{scaleStep}");
-        scaleMinus.Click += async (_, args) =>
+        var scaleMinus = new ButtonComponent($"Scale -{scaleStep}");
+        scaleMinus.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.ScaleBlockAtAim(args.Player, -scaleStep);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(scaleMinus);
+        builder.Add(scaleMinus);
 
-        var save = new ButtonMenuOption("Save blocks");
-        save.Click += async (_, args) =>
+        var save = new ButtonComponent("Save blocks");
+        save.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
                 _editorService?.Save(args.Player);
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(save);
+        builder.Add(save);
 
-        var reload = new ButtonMenuOption("Reload config");
-        reload.Click += async (_, args) =>
+        var reload = new ButtonComponent("Reload config");
+        reload.OnSelect = async args =>
         {
             core.Scheduler.NextTick(() =>
             {
@@ -232,11 +230,11 @@ public partial class BlockPasses
                 catch
                 {
                 }
-                core.MenusAPI.OpenMenuForPlayer(args.Player, BuildBlockPassMenu(core, args.Player));
+                BuildBlockPassMenu(core, args.Player).Open(args.Player);
             });
             await ValueTask.CompletedTask;
         };
-        builder.AddOption(reload);
+        builder.Add(reload);
 
         return builder.Build();
     }
@@ -298,7 +296,7 @@ public partial class BlockPasses
         }
 
         var core = Core;
-        core.MenusAPI.OpenMenuForPlayer(context.Sender, BuildAddPresetMenu(core, context.Sender));
+        BuildAddPresetMenu(core, context.Sender).Open(context.Sender);
     }
 
     public void OnCmdRemove(ICommandContext context)
